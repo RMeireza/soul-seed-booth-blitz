@@ -18,7 +18,7 @@ Built with: HTML, CSS, JavaScript, Canvas, WebAudio, JetBrains Air/Junie (real s
 Description/methodology: docs/DEVPOST-DRAFT.md (fill JetBrains section from real session only)
 Repo: https://github.com/RMeireza/soul-seed-booth-blitz
 Demo/play: https://rmeireza.github.io/soul-seed-booth-blitz/ (live, verified 2026-12-30)
-Video: [public YouTube URL pending upload; final 66s demo/soul-seed-final.mp4 ready]
+Video: https://youtu.be/M_1KIBCjSYU (66s public demo, uploaded 2026-12-30)
 AI showcase: https://github.com/RMeireza/soul-seed-booth-blitz/blob/main/AI_SHOWCASE.md
 
 ## Holes / exact taps for azeriem
@@ -46,3 +46,6 @@ Remaining: enable GitHub Pages main/root (browser), verify Pages playable logged
 
 ## Update 2026-12-30 17:59 WIB JetBrains Air / Junie session DONE
 Both codes redeemed by azeriem (All Products Pack + AI Ultimate, values never recorded). JetBrains Air connected to RMeireza/soul-seed-booth-blitz only, Code review automation ON. Junie review task PASS: node test.mjs passed, C9-2027 determinism, 80 stages, one named boss each 10th stage, no Canvas shape-drawing calls (clearRect/drawImage only). Limits noted: single-seed determinism, test checked only fillRect/arc, test duplicated production seed functions. Suggestion ACCEPTED + implemented same day: test.mjs loads actual production hashSeed/rng from index.html, 8-seed determinism + per-seed boss invariants + different-seeds-differ, full Canvas shape-call ban. node test.mjs PASS after change, no gameplay/visual change. AI_SHOWCASE.md + docs/DEVPOST-DRAFT.md updated with session evidence and pushed to repo. Pages live https://rmeireza.github.io/soul-seed-booth-blitz/ verified. Remaining: Devpost Join/draft, YouTube upload of 66s final demo, final read + explicit Submit go. NOT submitted to Devpost.
+
+## Update 2026-12-30 18:22 WIB YouTube demo + final fields
+Azeriem uploaded 66s demo public: https://youtu.be/M_1KIBCjSYU (title SOUL SEED: Booth Blitz | Cloud9 x JetBrains Demo). Final copy-ready Devpost field pack prepared: DEVPOST-FINAL-FIELDS.md (name, tagline, Category 3, built-with, description/methodology with real JetBrains Air/Junie sessions + bug fixes, repo, play link, video, AI showcase, 5 gallery screenshot paths). Remaining: Devpost Join/Create project paste fields + upload gallery, save draft screenshot, final read + explicit Submit go before Jan 10 buffer / Jan 12 22:00 WIB hard guard. NOT submitted to Devpost.
