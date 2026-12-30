@@ -163,5 +163,18 @@ for(const s of ['No auto-fullscreen on Start','function loop(now){requestAnimati
   assert(html.includes(s),'missing start-freeze fix '+s);
 assert(!html.includes("stage.requestFullscreen({navigationUI:'hide'})"),'auto-fullscreen must stay removed');
 
+// Junie stress-test fixes (2026-12-30 18:02 WIB, JetBrains Air): regression guards
+for(const t of ["li.textContent=row","stored seed/tag are untrusted text, never innerHTML","function finalizeRun()","G.finalized=true",
+ "if(won||G.revived)finalizeRun()","localStorage.setItem('soulseed-ghost'","G.rec.slice(-6000)",
+ "if(!G.killBatch)checkWaveClear()","function checkWaveClear()","G.killBatch--;checkWaveClear()",
+ "G.coins+=d.amt;metaSave()","if(G&&!G.ai){metaSave();if(G.over)finalizeRun()}",
+ "OS gesture cancel must not fire","pointercancel',e=>end(e,true)","pointerup',e=>end(e,false)",
+ "const wasDraining=p.drain","p.drainCD=SKILL.drainCD;touch.drain=false",
+ "changing volume must not unmute","const reach=108+p.r+e.r+6","side<p.r+e.r+6",
+ "if(!G.ai)document.getElementById('stageSel').value=G.stage","attract must not overwrite"])
+  assert(html.includes(t),'Junie stress fix '+t);
+assert(!html.includes("b.slice(0,8).map(e=>`<li>${e.tag}"),'leaderboard stored fields must not use innerHTML');
+assert(!html.includes("if(prefs.volume>0)prefs.muted=false"),'volume change must not unmute');
+assert(!html.includes('along<170&&side<e.r+34'),'dash preview must share collision geometry');
 const script=html.match(/<script>([\s\S]*)<\/script>/)[1];new vm.Script(script);
-console.log('PASS soul-seed tests: multi-seed determinism (8 seeds, production hashSeed/rng), 80 stages, waves, 8 bosses (dmg 2.5x/4x/5x avg common), drops coin40->25% potion11->6% taper, wider 1280 arena, pixel font, hold-to-aim red tint all skills, BOSS STAGE sign, boss-night thunder, slowed movement 198/.72, boots +1%/lv max15/+15% prices60->971, procedural gothic WebAudio BGM/SFX gesture-gated + persisted volume/mute + boss variation, tap-fix overlays/rotate-banner, start-freeze fix (no auto-fullscreen/RAF-first/scheduler-resync/HUD-cache), Gemini icons/boss-sign/thunder wired (settings/help/map/minimap/fullscreen/flash/ghost/calendar/revive/EXP/coin/potion), dash3s drain7s ult10/max3, zero canvas primitives, syntax, naming');
+console.log('PASS soul-seed tests: multi-seed determinism (8 seeds, production hashSeed/rng), 80 stages, waves, 8 bosses (dmg 2.5x/4x/5x avg common), drops coin40->25% potion11->6% taper, wider 1280 arena, pixel font, hold-to-aim red tint all skills, BOSS STAGE sign, boss-night thunder, slowed movement 198/.72, boots +1%/lv max15/+15% prices60->971, procedural gothic WebAudio BGM/SFX gesture-gated + persisted volume/mute + boss variation, tap-fix overlays/rotate-banner, start-freeze fix (no auto-fullscreen/RAF-first/scheduler-resync/HUD-cache), Gemini icons/boss-sign/thunder wired (settings/help/map/minimap/fullscreen/flash/ghost/calendar/revive/EXP/coin/potion), dash3s drain7s ult10/max3, Junie stress fixes (board textContent/finalize-once/ghost-save/kill-batch/coin-save/pointercancel/drain-interrupt/mute-preserve/dash-geometry/attract-selector), zero canvas primitives, syntax, naming');

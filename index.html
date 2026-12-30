@@ -858,7 +858,7 @@ const AudioFX=(()=>{
     return true;
   }
   function setVolume(v,announce=false){
-    prefs.volume=clamp(Number(v)||0,0,1);if(prefs.volume>0)prefs.muted=false;
+    prefs.volume=clamp(Number(v)||0,0,1); // Junie: changing volume must not unmute; mute button owns mute state
     save();syncControls();applyGain();if(announce)sfx('ui',true);
   }
   function toggleMute(){
@@ -926,6 +926,7 @@ function setPlaying(on){
 }
 function start(ai=false){
   try{
+  if(G&&G.over&&!G.ai)finalizeRun();
   if(!ai)AudioFX.unlock();
   const seed=(document.getElementById('seed').value||'C9-2027').toUpperCase();
   const sel=parseInt(document.getElementById('stageSel').value||'1',10);G=newGame(seed,ai,ai?1:sel);attract=ai;paused=false;setPlaying(!ai);metaSave();
@@ -935,15 +936,26 @@ function start(ai=false){
 }
 function ghostData(){try{return JSON.parse(localStorage.getItem('soulseed-ghost')||'null')}catch(e){return null}}
 function board(){try{return JSON.parse(localStorage.getItem('soulseed-board')||'[]')}catch(e){return[]}}
-function renderBoard(){const b=board();document.getElementById('board').innerHTML=
-  b.length?b.slice(0,8).map(e=>`<li>${e.tag} — ${e.score} pts · ${e.time}s · seed ${e.seed}</li>`).join(''):'<li>No runs yet. Be the first name on the board.</li>'}
+function renderBoard(){const b=board(),el=document.getElementById('board');el.textContent='';
+  // Junie: stored seed/tag are untrusted text, never innerHTML (seed <b>abc injection)
+  const rows=b.length?b.slice(0,8).map(e=>e.tag+' — '+e.score+' pts · '+e.time+'s · seed '+e.seed)
+    :['No runs yet. Be the first name on the board.'];
+  for(const row of rows){const li=document.createElement('li');li.textContent=row;el.appendChild(li)}}
+function finalizeRun(){ // once per run: board + best ghost; revive defers this until truly terminal
+  if(!G||G.ai||G.finalized)return;G.finalized=true;
+  const tag='REAPER-'+Math.floor(100+Math.random()*900),b=board();
+  b.push({tag,score:Math.floor(G.score),time:G.elapsed.toFixed(1),seed:G.seed,won:!!G.won});
+  b.sort((a,b2)=>b2.score-a.score);
+  try{localStorage.setItem('soulseed-board',JSON.stringify(b.slice(0,20)));
+    const g=ghostData();
+    if(G.rec&&G.rec.length&&(!g||G.score>(g.score||0)))
+      localStorage.setItem('soulseed-ghost',JSON.stringify({seed:G.seed,score:Math.floor(G.score),time:G.elapsed.toFixed(1),path:G.rec.slice(-6000)}));
+  }catch(e){}
+  renderBoard();}
 function finish(won){
   G.over=true;G.won=won;setPlaying(false);metaSave();
-  const time=G.elapsed.toFixed(1);
-  msg.textContent=won?`🏆 ECLIPSE CLEAR! Stage 80 done · Lv ${G.level} · ${G.score} pts`:`💀 Stage ${G.stage} failed — ${G.kills} reaped · Lv ${G.level} · progress saved`;
-  if(!G.ai){const tag='REAPER-'+Math.floor(100+Math.random()*900);const b=board();
-    b.push({tag,score:G.score,time,seed:G.seed,won});b.sort((a,b2)=>b2.score-a.score);
-    localStorage.setItem('soulseed-board',JSON.stringify(b.slice(0,20)));renderBoard();}
+  msg.textContent=won?`🏆 ECLIPSE CLEAR! Stage 80 done · Lv ${G.level} · ${Math.floor(G.score)} pts`:`💀 Stage ${G.stage} failed — ${G.kills} reaped · Lv ${G.level} · progress saved`;
+  if(won||G.revived)finalizeRun(); // first death may revive: no duplicate board entry
 }
 function gainExp(n){G.exp+=n;while(G.exp>=BALANCE.expNeed(G.level)){G.exp-=BALANCE.expNeed(G.level);G.level++;
   const old=G.p.maxhp;G.p.maxhp=maxHpCalc();G.p.hp=clamp(G.p.hp+(G.p.maxhp-old)+Math.round(G.p.maxhp*.08),0,G.p.maxhp);
@@ -967,7 +979,7 @@ function stageClear(){
   if(G.stage>=80){metaSave();refreshSkinLocks();finish(true);if(skinMsg)msg.textContent+=' · SKIN UNLOCKED: '+skinMsg.toUpperCase();return}
   G.stage++;G.rooms=[genStage(G.seed,G.stage)];G.room=0;G.wave=0;G.stageTime=0;G.projectiles=[];G.drops=[];G.potionDrops=0;G.sincePotion=0;
   G.p.x=140;G.p.y=270;G.combo=0;G.p.hp=clamp(G.p.hp+G.p.maxhp*.25,0,G.p.maxhp);metaSave();refreshSkinLocks();
-  document.getElementById('stageSel').value=G.stage;
+  if(!G.ai)document.getElementById('stageSel').value=G.stage; // attract must not overwrite player selection
   AudioFX.sfx('coin',true);msg.textContent='✔ Stage clear +'+reward+' coins'+(skinMsg?' · SKIN UNLOCKED: '+skinMsg.toUpperCase():'')+' → Stage '+G.stage+(G.stage%10===0?' BOSS':'');
   G.callout='STAGE '+G.stage;G.callT=1.4;if(G.stage%10===0)showBossWarn();
 }
@@ -979,6 +991,10 @@ function kill(e){
   gainExp(e.exp||8);dropLoot(e);
   G.callout=G.combo>=5?'ACE CLEAR!':G.combo===4?'QUAD REAP!':G.combo===3?'TRIPLE REAP!':G.combo===2?'DOUBLE REAP!':'+'+pts;
   G.callT=1.1;G.shake=e.boss?10:4;
+  if(!G.killBatch)checkWaveClear(); // batched kills (Multi Drain/dash) all count before wave/stage advances
+}
+function checkWaveClear(){
+  if(!G||G.over)return;
   const waveAlive=cur().enemies.some(x=>x.hp>0&&x.active);
   if(!waveAlive){
     if(G.wave<2){G.wave++;let n=0;for(const x of cur().enemies)if(x.wave===G.wave&&x.hp>0){x.active=true;n++}
@@ -1001,7 +1017,8 @@ function hurtPlayer(dmg,type){
   const f=document.getElementById('dmgFlash');
   if(f){f.style.transition='none';f.style.opacity='1';
     requestAnimationFrame(()=>{f.style.transition='opacity .45s ease-out';f.style.opacity='0'})}
-  msg.textContent=(p.drain?'Interrupted! Draining leaves you open. ':'Hit by '+type+'! ')+'HP '+Math.ceil(p.hp)+'/'+p.maxhp;
+  const wasDraining=p.drain;if(wasDraining){p.drain=false;p.drainT=0;p.drainCD=SKILL.drainCD;touch.drain=false;if(touch.aim==='drain')touch.aim=null}
+  msg.textContent=(wasDraining?'Interrupted! Draining leaves you open. ':'Hit by '+type+'! ')+'HP '+Math.ceil(p.hp)+'/'+p.maxhp;
   if(p.hp<=0)finish(false);
   return true}
 function tryDash(){ // shop pause: no dash while paused
@@ -1029,7 +1046,7 @@ function tryUlt(){ // MULTI DRAIN ult: unlock 10 kills, max 3 nearest, then re-l
   G.ultCharge=0;G.shake=9;G.callout='MULTI DRAIN!';G.callT=1.2;AudioFX.sfx('ult',true);
   for(const e of targets){G.ultFx.push({x:e.x,y:e.y,fx:p.x,fy:p.y,t:.8});damageEnemy(e,damageCalc('ult'),'ult');p.hp=clamp(p.hp+p.maxhp*.04*(1+.1*itemLvl('fang')),0,p.maxhp);G.score+=150}
   msg.textContent='✦ Multi Drain hit '+targets.length+' — souls drained';
-  for(const e of targets)if(e.hp<=0&&!G.over)kill(e);
+  G.killBatch=(G.killBatch||0)+1;for(const e of targets)if(e.hp<=0&&!G.over)kill(e);G.killBatch--;checkWaveClear();
 }
 function nearest(){let best=null,bd=1e9;for(const e of cur().enemies){if(e.hp<=0||!e.active)continue;const d=dist(G.p,e);if(d<bd){bd=d;best=e}}return best}
 // HOLD a skill button: preview exactly who it will hit (red tint + pointer). Release fires.
@@ -1044,7 +1061,7 @@ function aimTargets(skill){if(!G||G.over||paused)return[];const p=G.p;
     if(Math.hypot(touch.jx||0,touch.jy||0)>.12){dx=touch.jx;dy=touch.jy}
     if(!dx&&!dy)dx=p.face;const m=Math.hypot(dx,dy)||1;dx/=m;dy/=m;
     return alive.filter(e=>{const rx=e.x-p.x,ry=e.y-p.y,along=rx*dx+ry*dy,side=Math.abs(rx*dy-ry*dx);
-      return along>0&&along<170&&side<e.r+34})}
+      const reach=108+p.r+e.r+6;return along>-reach&&along<reach&&side<p.r+e.r+6})}
   return[]}
 function update(dt){
   if(!G||G.over||paused)return;
@@ -1077,10 +1094,12 @@ G.t+=dt;G.stageTime+=dt;
   if(!p.drain&&p.dashT>0){
     p.dashT-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
     p.trail.push({x:p.x,y:p.y,a:.7});if(p.trail.length>18)p.trail.shift();
+    const dashDead=[];
     for(const e of cur().enemies){if(e.hp>0&&e.active&&!e.dashStamp){if(dist(p,e)<p.r+e.r+6){
       damageEnemy(e,damageCalc('dash'),'dash');p.dashHit=true;e.dashStamp=G.elapsed;
       if(e.marked){G.score+=50;msg.textContent='Marked soul dashed +50 (dash CD stays 3s)'}
-      if(e.hp<=0)kill(e);}}}
+      if(e.hp<=0)dashDead.push(e);}}}
+    if(dashDead.length){G.killBatch=(G.killBatch||0)+1;for(const e of dashDead)kill(e);G.killBatch--;checkWaveClear()}
   }else if(!p.drain){
     const sp=speedCalc(),m=Math.hypot(dx,dy)||1,mag=Math.min(1,m);
     p.x+=dx/m*sp*mag*dt*(dx||dy?1:0);p.y+=dy/m*sp*mag*dt*(dx||dy?1:0);
@@ -1135,7 +1154,7 @@ G.t+=dt;G.stageTime+=dt;
   // ghost recording  // ghost recording (tiny payload: 10 Hz positions)
   G.recT+=dt;if(G.recT>.1){G.recT=0;G.rec.push([Math.round(p.x),Math.round(p.y),G.room])}
   for(const d of G.drops){d.t-=dt;const dd=dist(p,d);if(dd<120){d.x+=(p.x-d.x)*dt*5;d.y+=(p.y-d.y)*dt*5}
-    if(dd<p.r+18){d.t=0;if(d.kind==='coin'){G.coins+=d.amt;AudioFX.sfx('coin');msg.textContent='+'+d.amt+' coins · '+G.coins+' total'}
+    if(dd<p.r+18){d.t=0;if(d.kind==='coin'){G.coins+=d.amt;metaSave();AudioFX.sfx('coin');msg.textContent='+'+d.amt+' coins · '+G.coins+' total'}
       else{p.hp=clamp(p.hp+d.amt,0,p.maxhp);AudioFX.sfx('potion');msg.textContent='🧪 Potion +'+d.amt+' HP'}}}
   G.drops=G.drops.filter(d=>d.t>0);
   hud.textContent=`${cur().name} · Wave ${G.wave+1}/3 · Lv ${G.level} (${G.exp}/${BALANCE.expNeed(G.level)} EXP) · 🪙 ${G.coins} · ⏱ ${fmtTime(G.stageTime)} · Score ${Math.floor(G.score)} · Kills ${G.kills} · Ult ${G.ultCharge>=SKILL.ultKills?'READY':G.ultCharge+'/'+SKILL.ultKills} · HP ${Math.ceil(p.hp)}/${p.maxhp} · Seed ${G.seed}`; // HUD80
@@ -1357,8 +1376,10 @@ const bindSkill=(id,down,up)=>{const el=document.getElementById(id);let pid=null
   el.addEventListener('pointerdown',e=>{e.preventDefault();lastInput=Date.now();
     if(pid!==null)return;pid=e.pointerId;try{el.setPointerCapture(pid)}catch(err){}
     el.classList.add('held');down()});
-  const end=e=>{if(e.pointerId!==pid)return;pid=null;el.classList.remove('held');if(up)up()};
-  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  const end=(e,cancelled)=>{if(e.pointerId!==pid)return;pid=null;el.classList.remove('held');
+    if(cancelled){touch.drain=false;touch.aim=null;return} // OS gesture cancel must not fire the skill
+    if(up)up()};
+  el.addEventListener('pointerup',e=>end(e,false));el.addEventListener('pointercancel',e=>end(e,true));
   el.addEventListener('contextmenu',e=>e.preventDefault())};
 bindSkill('attackBtn',()=>{if(!G||G.over)start();else touch.aim='basic'},
   ()=>{if(touch.aim==='basic'){touch.aim=null;tryAttack()}});
@@ -1369,7 +1390,7 @@ bindSkill('drainBtn2',()=>{touch.aim='drain';touch.drain=true},
 bindSkill('ultBtn',()=>{if(!G||G.over)start();else touch.aim='ult'},
   ()=>{if(touch.aim==='ult'){touch.aim=null;tryUlt()}});
 document.getElementById('rotatePlayBtn').onclick=()=>document.body.classList.add('rotate-dismissed');
-function exitRun(){G=null;attract=false;paused=false;touch={jx:0,jy:0,aim:null};setPlaying(false);
+function exitRun(){if(G&&!G.ai){metaSave();if(G.over)finalizeRun()}G=null;attract=false;paused=false;touch={jx:0,jy:0,aim:null};setPlaying(false);
   msg.textContent='Run ended — press Start to race again'}
 document.getElementById('exitBtn').onclick=exitRun;
 // little icon menu: pause / skin / trait / seed / leaderboard, compact overlay, pauses play
