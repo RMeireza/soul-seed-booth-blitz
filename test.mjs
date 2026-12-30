@@ -1,16 +1,39 @@
 import fs from 'node:fs'; import vm from 'node:vm'; import assert from 'node:assert'; import zlib from 'node:zlib';
 const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
 assert(!/SOLreaper/i.test(html),'must say Reaper, not SOLreaper');
-assert(!/ctx\.fillRect|ctx\.arc\(/.test(html),'zero Canvas primitives');
+assert(!/ctx\.(fillRect|arc|ellipse|rect|roundRect|beginPath|moveTo|lineTo|quadraticCurveTo|bezierCurveTo|fill|stroke)\(/.test(html),'zero Canvas shape primitives (clearRect/drawImage only)');
 for(const s of ['MULTI DRAIN','BASIC','Rotate to landscape','Booth Leaderboard','BOSS','Daily Seed','ultBtn','rotatePrompt','skillIcon','dmgFlash','hpbar player','shopBtn','SHOP STALL','Soul Edge','Aegis Cloak','Vital Seed','BOSS_NAMES','SKIN_UNLOCK','stageSel','soulseed-campaign','dropLoot','gainExp','stageClear','BOSS STAGE','bossWarn','boss-night','nightFx','aimTargets','touch.aim','--pix','Press Start 2P','width="1280"'])
   assert(html.includes(s),'missing '+s);
 const m=html.match(/const SKILL=[\s\S]*?function genRooms\(seedStr\)\{[^\n]*\n/);
 assert(m,'gen block found');
+// Junie (JetBrains Air, 2026-12-30) suggestion accepted: load the ACTUAL
+// production hashSeed/rng from index.html instead of duplicating them here,
+// so a production seed change cannot silently drift from the test.
+const seedFns=html.match(/function hashSeed\(s\)\{[^\n]*\nfunction rng\(seed\)\{[^\n]*\n/);
+assert(seedFns,'production hashSeed+rng found in index.html');
 const ctx={localStorage:{getItem:()=>null,setItem:()=>{}},clamp:(v,a,b)=>Math.max(a,Math.min(b,v))};
 vm.createContext(ctx);
-vm.runInContext('function hashSeed(s){let h=2166136261;for(const c of String(s).toUpperCase()){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0} function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}} '+m[0]+';this.genRooms=genRooms;this.genStage=genStage;this.SKILL=SKILL;this.ENEMY_TYPES=ENEMY_TYPES;this.BALANCE=BALANCE;this.BOSS_NAMES=BOSS_NAMES;this.SKIN_UNLOCK=SKIN_UNLOCK;this.skinUnlocked=skinUnlocked;this.SHOP_ITEMS=SHOP_ITEMS;',ctx);
+vm.runInContext(seedFns[0]+m[0]+';this.hashSeed=hashSeed;this.rng=rng;this.genRooms=genRooms;this.genStage=genStage;this.SKILL=SKILL;this.ENEMY_TYPES=ENEMY_TYPES;this.BALANCE=BALANCE;this.BOSS_NAMES=BOSS_NAMES;this.SKIN_UNLOCK=SKIN_UNLOCK;this.skinUnlocked=skinUnlocked;this.SHOP_ITEMS=SHOP_ITEMS;',ctx);
 const a=ctx.genRooms('C9-2027'),b=ctx.genRooms('C9-2027');
 assert.deepEqual(a,b,'same seed => identical 80 stages');
+// Multi-seed determinism via production seed functions (Junie suggestion):
+// every seed reproduces exactly, different seeds differ, boss invariants hold per seed.
+const seedSet=['C9-2027','BOOTH-1','DAILY-2026-12-30','reaper','X','12345','soul-seed','JETBRAINS-AIR'];
+const layouts=new Set();
+for(const seed of seedSet){
+  const r1=ctx.genRooms(seed),r2=ctx.genRooms(seed);
+  assert.deepEqual(r1,r2,'deterministic for seed '+seed);
+  assert.equal(r1.length,80,'80 stages for seed '+seed);
+  assert.equal(ctx.hashSeed(seed),ctx.hashSeed(seed.toUpperCase()),'hashSeed case-insensitive '+seed);
+  const seq1=Array.from({length:8},ctx.rng(ctx.hashSeed(seed)));
+  const seq2=Array.from({length:8},ctx.rng(ctx.hashSeed(seed)));
+  assert.deepEqual(seq1,seq2,'rng sequence reproducible '+seed);
+  for(const st of [10,20,30,40,50,60,70,80]){
+    assert(r1[st-1].bossStage,'boss stage '+st+' seed '+seed);
+    assert.equal(r1[st-1].enemies.filter(e=>e.boss).length,1,'one boss '+st+' seed '+seed);}
+  for(let st=1;st<=80;st++)if(st%10!==0)assert(!r1[st-1].bossStage,'non-boss stage '+st+' seed '+seed);
+  layouts.add(JSON.stringify(r1[0].enemies.map(e=>[e.type,Math.round(e.x),Math.round(e.y)])));}
+assert.equal(layouts.size,seedSet.length,'different seeds => different stage-1 layouts');
 assert.equal(a.length,80,'80 stages');
 assert.deepEqual(a[0].enemies.length,33,'stage1 10+11+12');
 assert.deepEqual([0,1,2].map(w=>a[0].enemies.filter(e=>e.wave===w).length),[10,11,12],'3 waves');
@@ -141,4 +164,4 @@ for(const s of ['No auto-fullscreen on Start','function loop(now){requestAnimati
 assert(!html.includes("stage.requestFullscreen({navigationUI:'hide'})"),'auto-fullscreen must stay removed');
 
 const script=html.match(/<script>([\s\S]*)<\/script>/)[1];new vm.Script(script);
-console.log('PASS soul-seed tests: 80 stages, waves, 8 bosses (dmg 2.5x/4x/5x avg common), drops coin40->25% potion11->6% taper, wider 1280 arena, pixel font, hold-to-aim red tint all skills, BOSS STAGE sign, boss-night thunder, slowed movement 198/.72, boots +1%/lv max15/+15% prices60->971, procedural gothic WebAudio BGM/SFX gesture-gated + persisted volume/mute + boss variation, tap-fix overlays/rotate-banner, start-freeze fix (no auto-fullscreen/RAF-first/scheduler-resync/HUD-cache), Gemini icons/boss-sign/thunder wired (settings/help/map/minimap/fullscreen/flash/ghost/calendar/revive/EXP/coin/potion), dash3s drain7s ult10/max3, zero canvas primitives, syntax, naming');
+console.log('PASS soul-seed tests: multi-seed determinism (8 seeds, production hashSeed/rng), 80 stages, waves, 8 bosses (dmg 2.5x/4x/5x avg common), drops coin40->25% potion11->6% taper, wider 1280 arena, pixel font, hold-to-aim red tint all skills, BOSS STAGE sign, boss-night thunder, slowed movement 198/.72, boots +1%/lv max15/+15% prices60->971, procedural gothic WebAudio BGM/SFX gesture-gated + persisted volume/mute + boss variation, tap-fix overlays/rotate-banner, start-freeze fix (no auto-fullscreen/RAF-first/scheduler-resync/HUD-cache), Gemini icons/boss-sign/thunder wired (settings/help/map/minimap/fullscreen/flash/ghost/calendar/revive/EXP/coin/potion), dash3s drain7s ult10/max3, zero canvas primitives, syntax, naming');

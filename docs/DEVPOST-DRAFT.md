@@ -31,33 +31,39 @@ drawImage (Reaper, walls, floor, HUD icons are never redrawn with Canvas
 shape primitives); HUD is HTML/CSS. Balance is formula-driven and
 simulated (docs/BALANCE-80.md): EXP curve, enemy/boss HP scaling, shop
 pricing, stage-time targets. Invariant tests (`node test.mjs`, PASS
-2026-12-23) verify 80 stages, wave shape 10/11/12, boss every 10
+2026-12-30, incl. 8-seed determinism via production seed functions) verify 80 stages, wave shape 10/11/12, boss every 10
 stages, skin unlocks, EXP/HP scaling, shop items, cooldowns, ultimate
 unlock rules, zero Canvas primitives, syntax, and naming. Phone
 playtested in landscape; controls locked after live iteration with the
 player, not guessed.
 
 ## JetBrains tooling
-[Fill only from the real Junie / JetBrains Air session: what it reviewed,
-what it caught, what was accepted or rejected, with screenshots. Do not
-submit this section until that session exists. Draft scaffold in
-docs/WORKFLOW.md.]
+Real Junie session in JetBrains Air on 2026-12-30 17:59 WIB against
+RMeireza/soul-seed-booth-blitz (main), after redeeming the hackathon
+All Products Pack + AI Ultimate codes. Junie was asked to run
+`node test.mjs`, check seeded-generation determinism, 80-stage/boss
+invariants, and zero Canvas shape primitives, then suggest one small
+safe improvement without touching controls or visuals. Verdict: PASS
+with test-coverage limits — determinism was single-seed, the Canvas
+check covered only fillRect/arc, and test.mjs duplicated the production
+seed functions. Suggestion accepted and implemented same day: test.mjs
+now loads the actual production hashSeed/rng from index.html, verifies
+determinism + boss invariants across 8 seeds, and bans the full Canvas
+shape-call set. Tests PASS; gameplay unchanged. Full record in
+AI_SHOWCASE.md.
 
-## Public repo + license checklist (decision pending, see hole-fill pack)
-- [ ] Azeriem yes/no: public GitHub repo under MIT (draft license in
-      docs/LICENSE-MIT-DRAFT.txt, copyright Rizky Meireza)
-- [ ] LICENSE file at repo root (exact MIT text, not the draft name)
-- [ ] Repo contents: index.html, assets/, test.mjs, README.md, docs/
-      (exclude demo/ raw timeline if oversized; keep screenshots/)
-- [ ] README first screen: play link, controls, verify command
-- [ ] No secrets, no personal data, no third-party copyrighted sprites;
-      say Reaper, never SOLreaper, in all public text
-- [ ] GitHub Pages (or chosen host) stable URL + QR for booth tag;
-      test URL on phone before putting it in Devpost
-- [ ] Repo visibility public before Devpost submit; link opens logged-out
+## Public repo + license checklist (done 2026-12-30)
+- [x] Azeriem approved public GitHub repo under MIT 2026-12-30
+- [x] LICENSE (MIT, Rizky Meireza) at repo root
+- [x] Repo contents pushed: index.html (self-contained, assets embedded),
+      test.mjs, README.md, AI_SHOWCASE.md, docs/ (binary asset/screenshot/
+      demo folders exceed connector limits and are not in repo)
+- [x] No secrets found in scan; say Reaper in all public text
+- [x] GitHub Pages live and verified: https://rmeireza.github.io/soul-seed-booth-blitz/
+- [x] Repo public, opens logged-out: https://github.com/RMeireza/soul-seed-booth-blitz
 
-## Links (fill at submit)
-- Play: [stable hosted URL]
-- Repo: [public repo URL]
-- Demo: [public YouTube URL, under 3 min; local 56s draft exists,
-  final re-cut must show current 80-stage build]
+## Links
+- Play: https://rmeireza.github.io/soul-seed-booth-blitz/
+- Repo: https://github.com/RMeireza/soul-seed-booth-blitz
+- Demo: [public YouTube URL pending upload; final 66s re-cut ready
+  locally, demo/soul-seed-final.mp4]
