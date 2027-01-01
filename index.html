@@ -549,6 +549,7 @@ body.playing:not(.rotate-dismissed) #rotatePrompt{display:flex!important;positio
  body.playing #audioBar{left:8px!important;right:auto!important;transform:none!important;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 128px)!important}
 }
 
+#audioBar{display:none!important}#statsToggle{position:absolute;z-index:1200;top:54px;left:50%;transform:translateX(-50%);padding:3px 10px;border:1px solid #29d3e6;border-radius:999px;background:rgba(4,32,52,.82);color:#dff6fc;font:700 11px system-ui;pointer-events:auto}body.stats-hidden #ovBoard{display:none!important}
 </style></head><body>
 <header><div class="plate"><h1>SOUL <b>SEED</b> · 80 STAGES</h1></div>
 <div class="sub">80 stages, boss every 10th, 3 waves per stage. Level up, collect coins, buy gear at the top-left shop stall. Landscape MOBA: basic close range, Dash 3s, Drain 7s, <b>MULTI DRAIN</b> after 10 kills.</div></header>
@@ -561,7 +562,7 @@ body.playing:not(.rotate-dismissed) #rotatePrompt{display:flex!important;positio
 <div class="ov" id="ovSeed">◆ SEED C9-2027</div>
 <div class="ov" id="ovCall"></div>
 <div class="ov" id="ovCenter"><div class="big" id="centerBig">SOUL SEED</div><div class="sm" id="centerSm">Same seed, same rooms, fair race. Press Start.</div></div>
-<div class="ov" id="ovBoard"></div>
+<div class="ov" id="ovBoard"></div><button id="statsToggle" type="button" aria-expanded="false">STATS ▾</button>
 <div id="hpLayer"></div><button id="shopBtn" type="button" aria-label="Open shop stall"><span>SHOP</span></button><div id="shopPanel" hidden></div>
 <div id="nightFx" aria-hidden="true"><div id="thunderFx"><img data-gemini="thunder-0" alt=""><img data-gemini="thunder-1" alt=""><img data-gemini="thunder-2" alt=""><img data-gemini="thunder-3" alt=""></div></div><div id="minimap" aria-hidden="true"></div>
 <div id="bossWarn" role="alert" aria-live="assertive" hidden><img class="bw-sign" data-gemini="boss-stage-sign" alt="BOSS STAGE"><div class="bw-name" id="bossWarnName"></div><div class="bw-sub">HOLD A SKILL TO AIM · RED = WILL BE HIT</div></div><button id="reviveBtn" type="button"><img data-gemini="icon-revive" alt="">REVIVE · 50% HP</button>
@@ -1540,4 +1541,4 @@ document.getElementById('reviveBtn').addEventListener('click',()=>{if(!G||!G.ove
  AudioFX.sfx('potion',true);msg.textContent='Revived at 50% HP — one revive per run';lastInput=Date.now()});
 // exposed for deterministic tests
 window.SOULSEED={genRooms,genStage,hashSeed,dailySeed,newGame,SKILL,ENEMY_TYPES,BALANCE,BOSS_NAMES,SKIN_UNLOCK,skinUnlocked,refreshSkinLocks,equipSkin,SHOP_ITEMS,AUDIO_SPEC,AudioFX,GEMINI_SRC,damageCalc,defenseCalc,speedCalc,critCalc,maxHpCalc,tryAttack,tryDash,tryUlt,aimTargets,showBossWarn,start,state:()=>G?{x:G.p.x,y:G.p.y,hp:G.p.hp,dashCD:G.p.dashCD,drainCD:G.p.drainCD,atkCD:G.p.atkCD,kills:G.kills,ultCharge:G.ultCharge,room:G.room,stage:G.stage,wave:G.wave,elapsed:G.elapsed,stageTime:G.stageTime,level:G.level,exp:G.exp,coins:G.coins,items:G.items,maxhp:G.p.maxhp,score:G.score,paused,over:G.over,projectiles:G.projectiles.length,invuln:G.p.invuln,enemies:cur().enemies.map(e=>({type:e.type,hp:e.hp,active:e.active,x:e.x,y:e.y,windup:e.windup||0}))}:null,touch:()=>({jx:touch.jx,jy:touch.jy,drain:!!touch.drain}),test:{killAll:()=>{for(const e of cur().enemies.filter(x=>x.active))if(e.hp>0){e.hp=0;kill(e)}},grantUlt:()=>{if(G)G.ultCharge=SKILL.ultKills},teleport:(x,y)=>{if(G){G.p.x=x;G.p.y=y}},step:(sec)=>{for(let t=0;t<sec&&G&&!G.over;t+=1/60)update(1/60)}}};
-</script></body></html>
+</script><script>(()=>{const b=document.getElementById('statsToggle');let show=false;try{show=localStorage.getItem('soulseed-stats-visible')==='1'}catch(e){}const apply=()=>{document.body.classList.toggle('stats-hidden',!show);b.textContent=show?'STATS ▴':'STATS ▾';b.setAttribute('aria-expanded',String(show))};b.addEventListener('click',e=>{e.stopPropagation();show=!show;try{localStorage.setItem('soulseed-stats-visible',show?'1':'0')}catch(e){}apply()});apply()})();</script></body></html>
