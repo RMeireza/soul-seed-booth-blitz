@@ -687,9 +687,13 @@ const SHOP_ITEMS=[
  {id:'heart',name:'Champion Heart',icon:'item-hp',desc:'+20% max HP and heal that amount',base:190,growth:1.7},
  {id:'boots',name:'Winged Boots',icon:'item-speed',desc:'+1% move speed per level (max Lv 15 / +15%) — price rises each level',base:60,growth:1.22,maxLvl:15},
  {id:'gem',name:'Crit Soul Gem',icon:'item-crit',desc:'+3% crit chance, crits deal 1.8x (max 30%)',base:130,growth:1.65}];
-function metaLoad(){try{return Object.assign({stage:1,unlocked:1,level:1,exp:0,coins:0,items:{},cleared:0,skin:'cyan'},JSON.parse(localStorage.getItem('soulseed-campaign')||'{}'))}catch(e){return{stage:1,unlocked:1,level:1,exp:0,coins:0,items:{},cleared:0,skin:'cyan'}}}
-function metaSave(){try{if(G&&!G.ai)localStorage.setItem('soulseed-campaign',JSON.stringify({stage:G.stage,unlocked:G.unlocked,level:G.level,exp:G.exp,coins:G.coins,items:G.items,cleared:G.cleared,skin:skinUnlocked(G.skin,G.cleared)?G.skin:'cyan'}))}catch(e){}}
+function metaLoad(){try{return Object.assign({stage:1,unlocked:1,level:1,exp:0,coins:0,items:{},cleared:0,skin:'cyan',wave:0,hp:null,score:0,kills:0,elapsed:0,stageTime:0,seed:null},JSON.parse(localStorage.getItem('soulseed-campaign')||'{}'))}catch(e){return{stage:1,unlocked:1,level:1,exp:0,coins:0,items:{},cleared:0,skin:'cyan',wave:0,hp:null,score:0,kills:0,elapsed:0,stageTime:0,seed:null}}}
+function metaSave(){try{if(G&&!G.ai)localStorage.setItem('soulseed-campaign',JSON.stringify({stage:G.stage,unlocked:G.unlocked,level:G.level,exp:G.exp,coins:G.coins,items:G.items,cleared:G.cleared,skin:skinUnlocked(G.skin,G.cleared)?G.skin:'cyan',wave:G.wave,hp:G.p.hp,score:G.score,kills:G.kills,elapsed:G.elapsed,stageTime:G.stageTime,seed:G.seed}))}catch(e){}}
 function itemLvl(id){return (G&&G.items&&G.items[id])||0}
+setInterval(()=>{if(G&&!G.ai&&!G.over)metaSave()},2000);
+addEventListener('pagehide',()=>metaSave());
+addEventListener('beforeunload',()=>metaSave());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)metaSave()});
 function maxHpCalc(){return Math.round((100+7*((G?G.level:1)-1))*(1+.12*itemLvl('seed')+.20*itemLvl('heart')))}
 function defenseCalc(){return Math.min(.60,.04*itemLvl('cloak')+.06*itemLvl('plate'))}
 function speedCalc(){return BALANCE.playerSpeed*(1+Math.min(.15,.01*itemLvl('boots')))}
@@ -729,7 +733,7 @@ document.querySelectorAll('[data-gemini]').forEach(el=>{el.src=GEMINI_SRC[el.dat
 const gemIcon=(name,alt='')=>'<img class="gemIcon" src="'+GEMINI_SRC['icon-'+name]+'" alt="'+alt+'">';
 const AUDIO_SPEC={
   storageKey:'soulseed-audio',defaultVolume:.7,
-  normal:{tempo:116,roots:[38,34,41,33],chords:[[50,53,57],[46,50,53],[53,57,60],[45,49,52]]}, // Dm Bb F A
+  normal:{tempo:142,roots:[38,43,36,45],chords:[[50,53,57,60],[47,50,53,59],[48,52,55,59],[49,52,57,61]]}, // Dm7 G7 Cmaj7 A7 arcade funk
   boss:{tempo:134,roots:[38,39,31,33],chords:[[50,53,56],[51,55,58],[43,46,50],[45,49,52]]},   // Dm Eb Gm A, darker
   sfx:['attack','dash','drain','ult','hit','hurt','coin','potion','boss','bossDown','thunder','ui']};
 const AudioFX=(()=>{
@@ -789,15 +793,29 @@ const AudioFX=(()=>{
     const spec=bossMode?AUDIO_SPEC.boss:AUDIO_SPEC.normal;
     const bar=Math.floor(s/16)%4,beat=s%16,chord=spec.chords[bar],root=spec.roots[bar];
     const stepDur=60/spec.tempo/2; // eighth notes
-    if(beat===0)for(const n of chord)organ(n,when,stepDur*15.5,bossMode?.040:.034);
-    if(beat%4===0)tone(midi(root),when,stepDur*3.4,'triangle',.16,musicBus,null,.01);
-    if(bossMode&&(beat===6||beat===14))tone(midi(root+6),when,stepDur*1.7,'sawtooth',.045,musicBus,null,.01); // tritone pressure
-    if(beat%2===0){const arp=[0,1,2,1,0,2,1,2][beat/2];tone(midi(chord[arp]+12),when,stepDur*1.55,'square',bossMode?.026:.030,musicBus,null,.006)}
-    const melody=bossMode?{0:74,6:80,10:75,14:73}:{0:74,4:77,8:81,12:79,14:76};
-    if(bar===0&&melody[beat])bell(melody[beat],when,bossMode?.065:.052);
-    if(bar===2&&beat===8)bell(bossMode?70:72,when,.045);
-    if(beat%8===0)tone(bossMode?62:72,when,.16,'sine',.16,musicBus,34,.004); // soft kick/tom
-    if(beat%4===2)noise(when,.045,bossMode?.030:.020,'highpass',5200,null,.7,musicBus); // chiptune hat
+    if(bossMode){
+      if(beat===0)for(const n of chord)organ(n,when,stepDur*15.5,.040);
+      if(beat%4===0)tone(midi(root),when,stepDur*3.4,'triangle',.16,musicBus,null,.01);
+      if(beat===6||beat===14)tone(midi(root+6),when,stepDur*1.7,'sawtooth',.045,musicBus,null,.01);
+      if(beat%2===0){const arp=[0,1,2,1,0,2,1,2][beat/2];tone(midi(chord[arp]+12),when,stepDur*1.55,'square',.026,musicBus,null,.006)}
+      const melody={0:74,6:80,10:75,14:73};
+      if(bar===0&&melody[beat])bell(melody[beat],when,.065);
+      if(bar===2&&beat===8)bell(70,when,.045);
+      if(beat%8===0)tone(62,when,.16,'sine',.16,musicBus,34,.004);
+      if(beat%4===2)noise(when,.045,.030,'highpass',5200,null,.7,musicBus);
+      return;
+    }
+    // Original upbeat arcade-funk loop: driving drums, slap bass, brass stabs, bright lead.
+    if(beat===0||beat===6||beat===8||beat===14)tone(118,when,.15,'sine',.22,musicBus,38,.003); // kick
+    if(beat===4||beat===12){noise(when,.13,.13,'bandpass',1800,900,.8,musicBus);tone(190,when,.08,'triangle',.07,musicBus,120,.003)} // snare
+    noise(when,beat%4===2?.075:.035,beat%2?.018:.030,'highpass',6500,null,.7,musicBus); // hats
+    const bassLine=[0,null,0,12,null,0,null,10,0,null,12,null,7,null,10,12][beat];
+    if(bassLine!==null)tone(midi(root+bassLine),when,stepDur*1.25,'triangle',.19,musicBus,null,.004);
+    if(beat===0||beat===7||beat===10)for(const n of chord)tone(midi(n+12),when,stepDur*1.8,'sawtooth',.026,musicBus,null,.006); // brass stab
+    const riff=[12,null,15,null,17,15,null,12,null,10,12,null,15,null,19,17][beat];
+    if(riff!==null)tone(midi(chord[0]+riff),when,stepDur*1.15,'square',.040,musicBus,null,.004);
+    const lead={0:74,3:77,6:81,8:79,11:77,14:76};
+    if((bar===0||bar===2)&&lead[beat])bell(lead[beat]+(bar===2?2:0),when,.040);
   }
   function schedulerTick(){
     if(!actx)return;
@@ -913,7 +931,13 @@ function newGame(seedStr,ai=false,stage){
    score:0,combo:0,comboT:0,kills:0,ultCharge:0,ultFx:[],drops:[],drainFx:[],potionDrops:0,sincePotion:0,
    p:{x:140,y:270,vx:0,vy:0,r:14,hp:100,maxhp:100,face:1,dashT:0,dashCD:0,atkCD:0,atkT:0,drainCD:0,drainT:0,drain:false,invuln:0,trail:[]},
    over:false,won:false,ai,rec:[],recT:0,shake:0,callout:'',callT:0,sudden:false,projectiles:[],nextId:90000};
-  G=g;g.p.maxhp=maxHpCalc();g.p.hp=g.p.maxhp;return g;
+  G=g;g.p.maxhp=maxHpCalc();g.p.hp=g.p.maxhp;
+ if(!ai&&meta.seed===seedStr&&meta.stage===stage&&Number.isFinite(meta.wave)){
+   g.wave=clamp(meta.wave,0,2);g.score=meta.score||0;g.kills=meta.kills||0;g.elapsed=meta.elapsed||0;g.stageTime=meta.stageTime||0;
+   if(Number.isFinite(meta.hp))g.p.hp=clamp(meta.hp,1,g.p.maxhp);
+   for(const e of g.rooms[0].enemies)e.active=e.wave===g.wave;
+ }
+ return g;
 }
 function cur(){return G.rooms[G.room]}
 function setPlaying(on){
@@ -1497,7 +1521,7 @@ document.getElementById('stage').addEventListener('touchmove',e=>{if(document.bo
    metaSave();AudioFX.sfx('coin',true);msg.textContent='🛒 '+it.name+' Lv '+G.items[it.id]+' bought';render()});}
  function closeShop(){panel.hidden=true;paused=false;keys={};touch.jx=0;touch.jy=0;touch.drain=false;touch.aim=null;lastInput=Date.now();if(G)msg.textContent='▶ Resumed — Stage '+G.stage+'/80'}
  btn.addEventListener('click',()=>{if(!panel.hidden)return;paused=true;keys={};touch.jx=0;touch.jy=0;touch.drain=false;touch.aim=null;lastInput=Date.now();panel.hidden=false;render()});
- const meta=metaLoad();document.getElementById('stageSel').value=meta.stage||1;
+ const meta=metaLoad();document.getElementById('stageSel').value=meta.stage||1;if(meta.seed)document.getElementById('seed').value=meta.seed;
  document.getElementById('stageSel').max=meta.unlocked||1;
  const skinSel=document.getElementById('skin');
  if(skinUnlocked(meta.skin,meta.cleared))skinSel.value=meta.skin;refreshSkinLocks();
